@@ -2,6 +2,11 @@
 Changelog for package rmw_connextddsmicro
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Make rmw_send_response take a const response (`#267 <https://github.com/ros2/rmw_connextdds/issues/267>`_)
+* Contributors: Tomoya Fujita
+
 1.3.1 (2026-11-03)
 ------------------
 * Use the SPDX identifier Apache-2.0 in package.xml license tags (`#258 <https://github.com/ros2/rmw_connextdds/issues/258>`_)

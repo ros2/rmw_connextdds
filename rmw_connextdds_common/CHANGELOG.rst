@@ -2,8 +2,8 @@
 Changelog for package rmw_connextdds_common
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.3.2 (2026-11-30)
+------------------
 * Remove deprecated RMW_CONNEXT_USE_DEFAULT_PUBLISH_MODE (`#272 <https://github.com/ros2/rmw_connextdds/issues/272>`_)
 * Make rmw_send_response take a const response (`#267 <https://github.com/ros2/rmw_connextdds/issues/267>`_)
 * Contributors: Christophe Bedard, Tomoya Fujita

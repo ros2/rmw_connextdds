@@ -16,6 +16,7 @@
 #define RMW_CONNEXTDDS__RMW_WAITSET_STD_HPP_
 
 #include <map>
+#include <vector>
 
 #include "rmw_connextdds/context.hpp"
 
@@ -96,7 +97,7 @@ public:
   {
     std::lock_guard<std::mutex> lock(this->mutex_internal);
     this->waitsets.erase(waitset_mutex);
-    lock_waitsets_and_update(this->waitsets.begin(), on_detached);
+    lock_waitsets_and_update(on_detached);
   }
 
   virtual bool owns(DDS_Condition * const cond) = 0;
@@ -107,7 +108,7 @@ public:
   {
     std::lock_guard<std::mutex> internal_lock(this->mutex_internal);
 
-    lock_waitsets_and_update(this->waitsets.begin(), update_condition);
+    lock_waitsets_and_update(update_condition);
 
     if (notify) {
       for (const auto & waitset : this->waitsets) {
@@ -124,7 +125,7 @@ public:
 
     action();
 
-    lock_waitsets_and_update(this->waitsets.begin(), update_condition);
+    lock_waitsets_and_update(update_condition);
   }
 
 protected:
@@ -134,16 +135,14 @@ protected:
 
   template<typename FunctorT>
   void
-  lock_waitsets_and_update(
-    std::map<std::mutex *, std::condition_variable *>::iterator it,
-    FunctorT && update_condition)
+  lock_waitsets_and_update(FunctorT && update_condition)
   {
-    if (it == this->waitsets.end()) {
-      update_condition();
-      return;
+    std::vector<std::unique_lock<std::mutex>> locks;
+    locks.reserve(this->waitsets.size());
+    for (const auto & waitset : this->waitsets) {
+      locks.emplace_back(*waitset.first);
     }
-    std::lock_guard<std::mutex> lock(*it->first);
-    lock_waitsets_and_update(std::next(it), update_condition);
+    update_condition();
   }
 
   static rmw_ret_t

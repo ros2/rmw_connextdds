@@ -3326,16 +3326,9 @@ RMW_Connext_Service::request_subscription_qos(rmw_qos_profile_t * const qos)
 rmw_ret_t
 RMW_Connext_Service::finalize()
 {
-  if (nullptr != this->reply_pub) {
-    if (RMW_RET_OK != this->reply_pub->finalize()) {
-      RMW_CONNEXT_LOG_ERROR("failed to finalize service publisher")
-      return RMW_RET_ERROR;
-    }
-
-    delete this->reply_pub;
-    this->reply_pub = nullptr;
-  }
-
+  // The request subscriber must be finalized before the reply publisher,
+  // because its listener notifies the publisher of "subscription matched"
+  // events, and it may still be called until the DataReader is deleted.
   if (nullptr != this->request_sub) {
     if (RMW_RET_OK != this->request_sub->finalize()) {
       RMW_CONNEXT_LOG_ERROR("failed to finalize service subscriber")
@@ -3344,6 +3337,16 @@ RMW_Connext_Service::finalize()
 
     delete this->request_sub;
     this->request_sub = nullptr;
+  }
+
+  if (nullptr != this->reply_pub) {
+    if (RMW_RET_OK != this->reply_pub->finalize()) {
+      RMW_CONNEXT_LOG_ERROR("failed to finalize service publisher")
+      return RMW_RET_ERROR;
+    }
+
+    delete this->reply_pub;
+    this->reply_pub = nullptr;
   }
 
   return RMW_RET_OK;

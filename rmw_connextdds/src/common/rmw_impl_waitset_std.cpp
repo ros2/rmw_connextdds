@@ -138,7 +138,7 @@ RMW_Connext_DataReaderListener_on_data_available(
   UNUSED_ARG(reader);
 
   self->notify_new_data();
-  self->set_data_available(true);
+  self->on_data_available();
 }
 
 void
@@ -398,12 +398,13 @@ RMW_Connext_WaitSet::detach(
       RMW_Connext_Subscriber * const sub =
         reinterpret_cast<RMW_Connext_Subscriber *>(subs->subscribers[i]);
       RMW_Connext_SubscriberStatusCondition * const cond = sub->condition();
+      const uint64_t data_generation = cond->data_generation();
       const bool data_available = sub->has_data();
       cond->detach(
         &this->mutex_internal,
-        [cond, subs, sub, &active_conditions, i, data_available]() {
+        [cond, subs, sub, &active_conditions, i, data_available, data_generation]() {
           UNUSED_ARG(sub);
-          cond->triggered_data = data_available;
+          cond->update_triggered_data(data_available, data_generation);
           if (!cond->triggered_data) {
             subs->subscribers[i] = nullptr;
           } else {
@@ -421,12 +422,13 @@ RMW_Connext_WaitSet::detach(
       RMW_Connext_Client * const client =
         reinterpret_cast<RMW_Connext_Client *>(cls->clients[i]);
       RMW_Connext_SubscriberStatusCondition * const cond = client->subscriber()->condition();
+      const uint64_t data_generation = cond->data_generation();
       const bool data_available = client->subscriber()->has_data();
       cond->detach(
         &this->mutex_internal,
-        [cond, cls, client, &active_conditions, i, data_available]() {
+        [cond, cls, client, &active_conditions, i, data_available, data_generation]() {
           UNUSED_ARG(client);
-          cond->triggered_data = data_available;
+          cond->update_triggered_data(data_available, data_generation);
           if (!cond->triggered_data) {
             cls->clients[i] = nullptr;
           } else {
@@ -444,12 +446,13 @@ RMW_Connext_WaitSet::detach(
       RMW_Connext_Service * const svc =
         reinterpret_cast<RMW_Connext_Service *>(srvs->services[i]);
       RMW_Connext_SubscriberStatusCondition * const cond = svc->subscriber()->condition();
+      const uint64_t data_generation = cond->data_generation();
       const bool data_available = svc->subscriber()->has_data();
       cond->detach(
         &this->mutex_internal,
-        [cond, srvs, svc, &active_conditions, i, data_available]() {
+        [cond, srvs, svc, &active_conditions, i, data_available, data_generation]() {
           UNUSED_ARG(svc);
-          cond->triggered_data = data_available;
+          cond->update_triggered_data(data_available, data_generation);
           if (!cond->triggered_data) {
             srvs->services[i] = nullptr;
           } else {

@@ -1716,6 +1716,8 @@ RMW_Connext_Subscriber::loan_messages(const bool update_condition)
   RMW_CONNEXT_ASSERT(this->loan_len == 0)
   RMW_CONNEXT_ASSERT(this->loan_next == 0)
 
+  this->loan_generation = this->status_condition.data_generation();
+
   if (RMW_RET_OK != rmw_connextdds_take_samples(this)) {
     return RMW_RET_ERROR;
   }
@@ -1727,7 +1729,8 @@ RMW_Connext_Subscriber::loan_messages(const bool update_condition)
     this->type_support->type_name(), this->loan_len)
 
   if (update_condition) {
-    return this->status_condition.set_data_available(this->loan_len > 0);
+    return this->status_condition.set_data_available(
+      this->loan_len > 0, this->loan_generation);
   } else {
     return RMW_RET_OK;
   }
@@ -1752,7 +1755,7 @@ RMW_Connext_Subscriber::return_messages()
     rc_result = rc;
   }
 
-  rc = this->status_condition.set_data_available(false);
+  rc = this->status_condition.set_data_available(false, this->loan_generation);
   if (RMW_RET_OK != rc) {
     rc_result = rc;
   }

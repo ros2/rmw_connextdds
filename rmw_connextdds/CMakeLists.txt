@@ -254,6 +254,17 @@ if(BUILD_TESTING)
             ${test_msgs_TARGETS}
         )
     endif()
+
+    ament_add_gtest(test_monitoring_domain test/test_monitoring_domain.cpp
+        ENV RTI_MONITORING2_ENABLE=true)
+    if(TARGET test_monitoring_domain)
+        target_link_libraries(test_monitoring_domain
+            rcutils::rcutils
+            rmw::rmw
+            RTIConnextDDS::c_api
+            ${PROJECT_NAME}
+        )
+    endif()
 endif()
 
 install(

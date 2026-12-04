@@ -663,6 +663,7 @@ private:
   RMW_Connext_UntypedSampleSeq loan_data;
   DDS_SampleInfoSeq loan_info;
   size_t loan_len;
+  uint64_t loan_generation{0};
   size_t loan_next;
   std::mutex loan_mutex;
   RMW_Connext_Publisher * const related_pub;

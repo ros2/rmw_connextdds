@@ -15,6 +15,7 @@
 #ifndef RMW_CONNEXTDDS__RMW_WAITSET_STD_HPP_
 #define RMW_CONNEXTDDS__RMW_WAITSET_STD_HPP_
 
+#include <atomic>
 #include <map>
 #include <vector>
 
@@ -707,24 +708,43 @@ public:
   const bool ignore_local;
   const DDS_InstanceHandle_t participant_handle;
 
-  // Methods to match the DDS-based implementation
-  rmw_ret_t
-  set_data_available(const bool available)
+  // Number of data notifications received from the reader so far.
+  // Callers must sample this before inspecting the reader's cache, and pass
+  // the value to set_data_available() together with what they found.
+  uint64_t
+  data_generation() const
   {
+    return this->data_generation_.load();
+  }
+
+  // Called by the reader's listener when new data is received.
+  rmw_ret_t
+  on_data_available()
+  {
+    rmw_ret_t rc = RMW_RET_OK;
     update_state(
-      [this, available]() {
-        this->triggered_data = available;
+      [this, &rc]() {
+        this->data_generation_ += 1;
+        this->triggered_data = true;
+        rc = this->set_loan_guard_condition(true);
       }, true /* notify */);
 
-    if (nullptr != this->loan_guard_condition) {
-      if (DDS_RETCODE_OK !=
-        DDS_GuardCondition_set_trigger_value(this->loan_guard_condition, available))
-      {
-        RMW_CONNEXT_LOG_ERROR_SET("failed to set internal reader condition's trigger")
-        return RMW_RET_ERROR;
-      }
-    }
-    return RMW_RET_OK;
+    return rc;
+  }
+
+  // Update the condition with the result of inspecting the reader's cache.
+  // `generation` is the value of data_generation() before the inspection.
+  rmw_ret_t
+  set_data_available(const bool available, const uint64_t generation)
+  {
+    rmw_ret_t rc = RMW_RET_OK;
+    update_state(
+      [this, available, generation, &rc]() {
+        this->update_triggered_data(available, generation);
+        rc = this->set_loan_guard_condition(this->triggered_data);
+      }, true /* notify */);
+
+    return rc;
   }
 
   virtual bool
@@ -893,6 +913,35 @@ protected:
   void update_status_matched(
     const DDS_SubscriptionMatchedStatus * const status);
 
+  // The reader's cache cannot be inspected while holding the condition's
+  // mutex, so a "no data" result may be stale by the time it is applied.
+  // Only let it clear the trigger if no new data was notified in the meantime,
+  // otherwise the notification would be lost and the data never reported.
+  void
+  update_triggered_data(const bool available, const uint64_t generation)
+  {
+    if (available || generation == this->data_generation_) {
+      this->triggered_data = available;
+    }
+  }
+
+  // Must be called while holding the condition's mutex (i.e. from within
+  // update_state()), so that the guard condition always matches
+  // `triggered_data`, and a concurrent update cannot overwrite a newer value.
+  rmw_ret_t
+  set_loan_guard_condition(const bool available)
+  {
+    if (nullptr != this->loan_guard_condition) {
+      if (DDS_RETCODE_OK !=
+        DDS_GuardCondition_set_trigger_value(this->loan_guard_condition, available))
+      {
+        RMW_CONNEXT_LOG_ERROR_SET("failed to set internal reader condition's trigger")
+        return RMW_RET_ERROR;
+      }
+    }
+    return RMW_RET_OK;
+  }
+
   DDS_GuardCondition * const loan_guard_condition;
 
   bool triggered_deadline{false};
@@ -901,6 +950,7 @@ protected:
   bool triggered_sample_lost{false};
   bool triggered_matched{false};
   bool triggered_data{false};
+  std::atomic<uint64_t> data_generation_{0};
 
   DDS_RequestedDeadlineMissedStatus status_deadline;
   DDS_RequestedIncompatibleQosStatus status_qos;

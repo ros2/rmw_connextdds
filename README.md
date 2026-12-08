@@ -247,7 +247,7 @@ override the Monitoring Library 2.0 participant's domain. When unset, the
 Connext factory QoS determines the domain. This setting does not enable
 monitoring and is read when the participant factory is initialized.
 If the effective ROS domain ID matches the monitoring domain ID from the
-factory QoS, a warning is logged and the monitoring domain ID is changed to
+factory QoS, a debug message is logged and the monitoring domain ID is changed to
 the ROS domain ID plus one. The effective ROS domain ID includes any
 programmatic override of `ROS_DOMAIN_ID`. An explicit
 `RMW_CONNEXT_MONITORING_DOMAIN_ID` takes precedence: if it matches the ROS

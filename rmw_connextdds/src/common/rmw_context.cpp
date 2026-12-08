@@ -109,7 +109,7 @@ rmw_connextdds_initialize_participant_factory_qos(const DDS_DomainId_t ros_domai
         ros_domain, RMW_CONNEXT_ENV_MONITORING_DOMAIN_ID)
     } else {
       monitoring_domain_id = ros_domain + 1;
-      RMW_CONNEXT_LOG_WARNING_A(
+      RMW_CONNEXT_LOG_DEBUG_A(
         "ROS domain ID (%d) matches the monitoring domain ID; "
         "using monitoring domain ID %d instead, set %s to explicitly set the "
         "monitoring domain ID",

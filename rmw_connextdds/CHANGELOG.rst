@@ -2,8 +2,8 @@
 Changelog for package rmw_connextdds
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.3.3 (2026-12-11)
+------------------
 * Do not let a stale "no data" result clear a data notification (`#277 <https://github.com/ros2/rmw_connextdds/issues/277>`_)
   The reader's cache cannot be inspected while holding the condition's
   mutex, so the result of has_data() in RMW_Connext_WaitSet::detach(),

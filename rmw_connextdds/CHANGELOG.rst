@@ -2,6 +2,39 @@
 Changelog for package rmw_connextdds
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Do not let a stale "no data" result clear a data notification (`#277 <https://github.com/ros2/rmw_connextdds/issues/277>`_)
+  The reader's cache cannot be inspected while holding the condition's
+  mutex, so the result of has_data() in RMW_Connext_WaitSet::detach(),
+  and of taking samples in the loan/return path, may be stale by the
+  time it is written to `triggered_data`. If a sample is received in
+  between, its notification is overwritten, and the next wait blocks
+  until something else wakes it up, even though data is available.
+  Count the data notifications received from the reader, and only let a
+  "no data" result clear the trigger if no notification arrived since
+  the cache was inspected.
+  Also update the guard condition used by internal readers while holding
+  the condition's mutex, so that it always matches `triggered_data`, and
+  a stale "no data" result cannot overwrite a newer notification there
+  either.
+  This shows up as test_tutorial_parameter_events__rmw_connextdds timing
+  out while waiting for the last parameter events.
+  Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+* Finalize a service's request subscriber before its reply publisher (`#276 <https://github.com/ros2/rmw_connextdds/issues/276>`_)
+  The request subscriber's listener notifies the reply publisher of
+  "subscription matched" events. RMW_Connext_Service::finalize() deleted
+  the publisher first, so a notification delivered by a DDS thread before
+  the DataReader was deleted would access the freed publisher, causing an
+  occasional segmentation fault when a node is destroyed.
+  Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+* Wake every wait set a condition is attached to (`#271 <https://github.com/ros2/rmw_connextdds/issues/271>`_)
+  * Wake every wait set a condition is attached to
+  * Lock attached wait sets without recursion
+  ---------
+* Update maintainers list: Remove Andrea Sorbini as maintainer (moved to author) and add both Francisco Gallego and Olivia Dorencz as current maintainers (`#274 <https://github.com/ros2/rmw_connextdds/issues/274>`_)
+* Contributors: Chris Lalancette, Francisco Gallego Salido, yadunund
+
 1.3.2 (2026-11-30)
 ------------------
 * Remove deprecated RMW_CONNEXT_USE_DEFAULT_PUBLISH_MODE (`#272 <https://github.com/ros2/rmw_connextdds/issues/272>`_)

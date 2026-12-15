@@ -13,7 +13,7 @@
 // limitations under the License.
 
 #include <cstdlib>
-#include <cstring>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -26,9 +26,10 @@
 #include "rcutils/error_handling.h"
 #include "rcutils/strdup.h"
 #include "rmw/rmw.h"
-#include "rmw_connextdds/context.hpp"
+#include "rmw_connextdds/static_config.hpp"
 
-#include "ndds/ndds_c.h"
+#include <dds/dds.hpp>
+#include <rti/rti.hpp>
 
 class MonitoringDomain : public ::testing::Test
 {
@@ -64,9 +65,7 @@ TEST_F(MonitoringDomain, overrides_factory_profile_and_discovers_monitoring_part
   ASSERT_TRUE(rcutils_set_env("NDDS_QOS_PROFILES", "file://" MONITORING_QOS_FILE));
 
   // Load the XML profiles before rmw_init reads and updates the participant factory QoS.
-  ASSERT_EQ(
-    DDS_RETCODE_OK,
-    DDS_DomainParticipantFactory_reload_profiles(DDS_DomainParticipantFactory_get_instance()));
+  dds::core::QosProvider::Default().extensions().reload_profiles();
 
   // Set the monitoring domain ID for the test, this will get picked up when
   // we create the ROS participant
@@ -85,43 +84,32 @@ TEST_F(MonitoringDomain, overrides_factory_profile_and_discovers_monitoring_part
   ASSERT_NE(nullptr, node) << rcutils_get_error_string().str;
 
   // Retrieve the participant factory QoS to verify the monitoring domain settings
-  DDS_DomainParticipantFactoryQos qos = DDS_DomainParticipantFactoryQos_INITIALIZER;
-  ASSERT_EQ(
-    DDS_RETCODE_OK,
-    DDS_DomainParticipantFactory_get_qos(DDS_DomainParticipantFactory_get_instance(), &qos));
-  EXPECT_EQ(232, qos.monitoring.distribution_settings.dedicated_participant.domain_id);
+  const auto qos = dds::domain::DomainParticipant::participant_factory_qos();
+  const auto & monitoring = qos.policy<rti::core::policy::Monitoring>();
+  EXPECT_EQ(232, monitoring.distribution_settings().dedicated_participant().domain_id());
 #ifdef RTI_WIN32
-  EXPECT_EQ(DDS_BOOLEAN_FALSE, qos.monitoring.enable);
+  EXPECT_FALSE(monitoring.enable());
 #else
-  EXPECT_EQ(DDS_BOOLEAN_TRUE, qos.monitoring.enable);
+  EXPECT_TRUE(monitoring.enable());
 #endif
-  DDS_DomainParticipantFactoryQos_finalize(&qos);
 
 #ifndef RTI_WIN32
-  auto ros_participant = context.impl->participant;
-  DDS_InstanceHandleSeq handles = DDS_SEQUENCE_INITIALIZER;
-  DDS_ParticipantBuiltinTopicData data = DDS_ParticipantBuiltinTopicData_INITIALIZER;
-  const auto monitoring_participant_discovered = [&] {
-      EXPECT_EQ(
-        DDS_RETCODE_OK,
-        DDS_DomainParticipant_get_discovered_participants(ros_participant, &handles));
-      for (DDS_Long i = 0; i < DDS_InstanceHandleSeq_get_length(&handles); ++i) {
-        const auto ret = DDS_DomainParticipant_get_discovered_participant_data(
-          ros_participant, &data, DDS_InstanceHandleSeq_get_reference(&handles, i));
-        EXPECT_EQ(DDS_RETCODE_OK, ret);
-        if (ret == DDS_RETCODE_OK && data.participant_name.name != nullptr &&
-          std::strcmp(data.participant_name.name, "monitoring_domain_test") == 0)
-        {
-          return true;
+  {
+    auto ros_participant = rti::domain::find_participant_by_name("ros_monitoring_test");
+    ASSERT_NE(dds::core::null, ros_participant);
+    const auto monitoring_participant_discovered = [&] {
+        for (const auto & handle : dds::domain::discovered_participants(ros_participant)) {
+          const auto data = dds::domain::discovered_participant_data(ros_participant, handle);
+          const auto name = data.extensions().participant_name().name();
+          if (name.has_value() && name.value() == "monitoring_domain_test") {
+            return true;
+          }
         }
-      }
-      return false;
-    };
-  const bool discovered = rmw_connextdds::test::wait_for(monitoring_participant_discovered);
-  EXPECT_TRUE(discovered) << "ROS participant did not discover the monitoring participant";
-  DDS_ParticipantBuiltinTopicData_finalize(&data);
-  EXPECT_TRUE(DDS_InstanceHandleSeq_finalize(&handles));
-
+        return false;
+      };
+    const bool discovered = rmw_connextdds::test::wait_for(monitoring_participant_discovered);
+    EXPECT_TRUE(discovered) << "ROS participant did not discover the monitoring participant";
+  }
 #endif
 
   EXPECT_EQ(RMW_RET_OK, rmw_destroy_node(node));
@@ -134,20 +122,17 @@ TEST_F(MonitoringDomain, overrides_factory_profile_and_discovers_monitoring_part
 
 TEST_F(MonitoringDomain, avoids_ros_domain_collisions)
 {
-  DDS_DomainParticipantFactoryQos qos = DDS_DomainParticipantFactoryQos_INITIALIZER;
-  ASSERT_EQ(
-    DDS_RETCODE_OK,
-    DDS_DomainParticipantFactory_get_qos(DDS_DomainParticipantFactory_get_instance(), &qos));
-  const auto default_domain = qos.monitoring.distribution_settings.dedicated_participant.domain_id;
+  const auto qos = dds::domain::DomainParticipant::participant_factory_qos();
+  const auto default_domain = qos.policy<rti::core::policy::Monitoring>()
+    .distribution_settings().dedicated_participant().domain_id();
   const auto default_domain_env = std::to_string(default_domain);
-  DDS_DomainParticipantFactoryQos_finalize(&qos);
 
   struct TestCase
   {
     const char * monitoring_domain;
     size_t ros_domain;
     const char * ros_domain_env;
-    DDS_DomainId_t expected_domain;
+    int32_t expected_domain;
   };
   const TestCase cases[] = {
     {nullptr, RMW_DEFAULT_DOMAIN_ID, nullptr,
@@ -175,13 +160,11 @@ TEST_F(MonitoringDomain, avoids_ros_domain_collisions)
     ASSERT_NE(nullptr, options.enclave);
     auto context = rmw_get_zero_initialized_context();
     ASSERT_EQ(RMW_RET_OK, rmw_init(&options, &context)) << rcutils_get_error_string().str;
-    ASSERT_EQ(
-      DDS_RETCODE_OK,
-      DDS_DomainParticipantFactory_get_qos(DDS_DomainParticipantFactory_get_instance(), &qos));
+    const auto current_qos = dds::domain::DomainParticipant::participant_factory_qos();
     EXPECT_EQ(
       test_case.expected_domain,
-      qos.monitoring.distribution_settings.dedicated_participant.domain_id);
-    DDS_DomainParticipantFactoryQos_finalize(&qos);
+      current_qos.policy<rti::core::policy::Monitoring>()
+      .distribution_settings().dedicated_participant().domain_id());
     EXPECT_EQ(RMW_RET_OK, rmw_shutdown(&context));
     EXPECT_EQ(RMW_RET_OK, rmw_context_fini(&context));
     EXPECT_EQ(RMW_RET_OK, rmw_init_options_fini(&options));

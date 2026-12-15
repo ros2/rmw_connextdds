@@ -264,7 +264,6 @@ if(BUILD_TESTING)
         target_link_libraries(test_monitoring_domain
             rcutils::rcutils
             rmw::rmw
-            RTIConnextDDS::c_api
             RTIConnextDDS::cpp2_api
             ${PROJECT_NAME}
         )

@@ -1354,7 +1354,7 @@ rmw_api_connextdds_init(
 
 #if !RMW_CONNEXT_FORCE_REQUEST_REPLY_MAPPING_BASIC
   // Check if we should use the "basic" mapping profile for Request/Reply
-  // endpoints in order to interoperate with Micro, and Cyclone DDS.
+  // endpoints in order to interoperate with Cyclone DDS.
   // If "compatibility mode" with Cyclone is enabled, then we always use
   // the "basic" profile.
   if (ctx_impl->cyclone_compatible) {

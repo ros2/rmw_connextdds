@@ -151,20 +151,10 @@
  * This allows the RMW to interoperate with DDS implementations which don't
  * support the "extended" mapping via propagation and correlation of
  * "sample identities".
- * This option is enabled by default only for RTI Connext DDS Micro.
  ******************************************************************************/
 #ifndef RMW_CONNEXT_FORCE_REQUEST_REPLY_MAPPING_BASIC
 #define RMW_CONNEXT_FORCE_REQUEST_REPLY_MAPPING_BASIC  0
 #endif /* RMW_CONNEXT_FORCE_REQUEST_REPLY_MAPPING_BASIC */
-
-/******************************************************************************
- * Shmem Transport.
- * If disabled, the shared memory transport will not be used by the
- * DomainParticipant (Micro version only).
- ******************************************************************************/
-#ifndef RMW_CONNEXT_TRANSPORT_SHMEM
-#define RMW_CONNEXT_TRANSPORT_SHMEM     1
-#endif /* RMW_CONNEXT_TRANSPORT_SHMEM */
 
 /******************************************************************************
  * Always use UUID algorithm to generate the RTPS GUID of the DomainParticipant.

@@ -16,7 +16,6 @@
 #include <cstring>
 
 #include <functional>
-#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -75,9 +74,8 @@ rmw_connextdds_initialize_participant_factory_qos(const DDS_DomainId_t ros_domai
   int monitoring_domain = -1;
   if (value[0] != '\0') {
     const char * end = value + std::strlen(value);
-    const auto parsed = std::from_chars(value, end, monitoring_domain);
-    if (parsed.ec != std::errc() || parsed.ptr != end || monitoring_domain < 0 ||
-      monitoring_domain >= std::numeric_limits<DDS_DomainId_t>::max())
+    const auto [ptr, ec] = std::from_chars(value, end, monitoring_domain);
+    if (ec != std::errc() || ptr != end || monitoring_domain < 0)
     {
       RMW_CONNEXT_LOG_ERROR_A_SET("invalid %s: '%s'", name, value)
       return RMW_RET_ERROR;
@@ -99,21 +97,23 @@ rmw_connextdds_initialize_participant_factory_qos(const DDS_DomainId_t ros_domai
   if (monitoring_domain >= 0) {
     qos.monitoring.distribution_settings.dedicated_participant.domain_id = monitoring_domain;
   }
-  auto & monitoring_domain_id =
-    qos.monitoring.distribution_settings.dedicated_participant.domain_id;
-  if (ros_domain == monitoring_domain_id) {
+  // If the monitoring domain matches the ROS domain and was not explicitly
+  // configured, use a different monitoring domain.
+  if (ros_domain == qos.monitoring.distribution_settings.dedicated_participant.domain_id) {
     if (monitoring_domain >= 0) {
       RMW_CONNEXT_LOG_WARNING_A(
         "ROS domain ID (%d) matches %s; "
         "keeping the explicitly configured monitoring domain ID",
         ros_domain, RMW_CONNEXT_ENV_MONITORING_DOMAIN_ID)
     } else {
-      monitoring_domain_id = ros_domain + 1;
+      qos.monitoring.distribution_settings.dedicated_participant.domain_id = ros_domain + 1;
       RMW_CONNEXT_LOG_DEBUG_A(
         "ROS domain ID (%d) matches the monitoring domain ID; "
         "using monitoring domain ID %d instead, set %s to explicitly set the "
         "monitoring domain ID",
-        ros_domain, monitoring_domain_id, RMW_CONNEXT_ENV_MONITORING_DOMAIN_ID)
+        ros_domain,
+        qos.monitoring.distribution_settings.dedicated_participant.domain_id,
+        RMW_CONNEXT_ENV_MONITORING_DOMAIN_ID)
     }
   }
 #ifdef RTI_WIN32
@@ -583,26 +583,6 @@ rmw_context_impl_s::initialize_participant()
 
   DDS_DomainId_t domain_id =
     static_cast<DDS_DomainId_t>(this->domain_id);
-
-  DDS_DomainParticipantFactoryQos factory_qos =
-    DDS_DomainParticipantFactoryQos_INITIALIZER;
-  auto factory_qos_guard = rcpputils::make_scope_exit(
-    [&factory_qos]() {DDS_DomainParticipantFactoryQos_finalize(&factory_qos);});
-  if (DDS_RETCODE_OK !=
-    DDS_DomainParticipantFactory_get_qos(
-      RMW_Connext_gv_DomainParticipantFactory, &factory_qos))
-  {
-    RMW_CONNEXT_LOG_ERROR_SET("failed to get participant factory qos")
-    return RMW_RET_ERROR;
-  }
-  if (factory_qos.monitoring.enable &&
-    domain_id == factory_qos.monitoring.distribution_settings.dedicated_participant.domain_id)
-  {
-    RMW_CONNEXT_LOG_WARNING_A(
-      "ROS domain ID (%d) matches the enabled monitoring domain ID; "
-      "keeping the configured monitoring domain ID",
-      domain_id)
-  }
 
   struct DDS_DomainParticipantQos dp_qos =
     DDS_DomainParticipantQos_INITIALIZER;

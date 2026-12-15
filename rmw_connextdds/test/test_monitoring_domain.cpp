@@ -12,20 +12,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <atomic>
-#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <string>
-#include <thread>
+
+#include "test_utils.hpp"
 
 #include "gtest/gtest.h"
 
 #include "rcutils/allocator.h"
 #include "rcutils/env.h"
 #include "rcutils/error_handling.h"
-#include "rcutils/logging.h"
 #include "rcutils/strdup.h"
 #include "rmw/rmw.h"
 #include "rmw_connextdds/context.hpp"
@@ -37,7 +35,6 @@ class MonitoringDomain : public ::testing::Test
 protected:
   void SetUp() override
   {
-    original_handler = rcutils_logging_get_output_handler();
     const char * value = std::getenv("ROS_DOMAIN_ID");
     if (value != nullptr) {
       ros_domain = value;
@@ -52,7 +49,6 @@ protected:
 
   void TearDown() override
   {
-    rcutils_logging_set_output_handler(original_handler);
     EXPECT_TRUE(rcutils_set_env("ROS_DOMAIN_ID", ros_domain ? ros_domain->c_str() : nullptr));
     EXPECT_TRUE(rcutils_set_env(
       "RMW_CONNEXT_MONITORING_DOMAIN_ID",
@@ -61,38 +57,11 @@ protected:
 
   std::optional<std::string> ros_domain;
   std::optional<std::string> monitoring_domain;
-  rcutils_logging_output_handler_t original_handler = nullptr;
 };
 
 TEST_F(MonitoringDomain, overrides_factory_profile_and_discovers_monitoring_participant)
 {
-  // Configure ROS participant to use the domain tag that monitoring uses
-  // and configure the monitoring participant to use a larger
-  // user_data_max_length to accept the ROS enclave in participant USER_DATA
-  // and set its participant name
-  ASSERT_TRUE(rcutils_set_env(
-    "NDDS_QOS_PROFILES",
-    "str://\"<dds><qos_library name='MonitoringTest'>"
-    "<qos_profile name='Factory' is_default_participant_factory_profile='true'>"
-    "<participant_factory_qos><monitoring><enable>true</enable>"
-    "<distribution_settings><dedicated_participant><domain_id>40</domain_id>"
-    "<participant_qos_profile_name>MonitoringTest::Monitoring</participant_qos_profile_name>"
-    "</dedicated_participant></distribution_settings></monitoring></participant_factory_qos>"
-    "</qos_profile>"
-    "<qos_profile name='Monitoring' base_name='BuiltinQosLib::Generic.Monitoring2'>"
-    "<domain_participant_qos><resource_limits>"
-    // The monitoring participant must accept the ROS enclave in participant USER_DATA.
-    "<participant_user_data_max_length>256</participant_user_data_max_length>"
-    // Set participant name so we can verify we have matched monitoring
-    // participant specifically
-    "</resource_limits><participant_name><name>monitoring_domain_test</name>"
-    "</participant_name></domain_participant_qos></qos_profile>"
-    "<qos_profile name='ROSParticipant' is_default_qos='true'>"
-    "<domain_participant_qos><property><value><element>"
-    // Set the domain tag for the ROS participant to match the monitoring domain
-    "<name>dds.domain_participant.domain_tag</name><value>RTI_o11y</value>"
-    "</element></value></property></domain_participant_qos>"
-    "</qos_profile></qos_library></dds>\""));
+  ASSERT_TRUE(rcutils_set_env("NDDS_QOS_PROFILES", "file://" MONITORING_QOS_FILE));
 
   // Load the XML profiles before rmw_init reads and updates the participant factory QoS.
   ASSERT_EQ(
@@ -132,27 +101,23 @@ TEST_F(MonitoringDomain, overrides_factory_profile_and_discovers_monitoring_part
   auto ros_participant = context.impl->participant;
   DDS_InstanceHandleSeq handles = DDS_SEQUENCE_INITIALIZER;
   DDS_ParticipantBuiltinTopicData data = DDS_ParticipantBuiltinTopicData_INITIALIZER;
-  bool discovered = false;
-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-  while (!discovered && std::chrono::steady_clock::now() < deadline) {
-    EXPECT_EQ(
-      DDS_RETCODE_OK,
-      DDS_DomainParticipant_get_discovered_participants(ros_participant, &handles));
-    for (DDS_Long i = 0; i < DDS_InstanceHandleSeq_get_length(&handles); ++i) {
-      const auto ret = DDS_DomainParticipant_get_discovered_participant_data(
-        ros_participant, &data, DDS_InstanceHandleSeq_get_reference(&handles, i));
-      EXPECT_EQ(DDS_RETCODE_OK, ret);
-      if (ret == DDS_RETCODE_OK && data.participant_name.name != nullptr &&
-        std::strcmp(data.participant_name.name, "monitoring_domain_test") == 0)
-      {
-        discovered = true;
-        break;
+  const auto monitoring_participant_discovered = [&] {
+      EXPECT_EQ(
+        DDS_RETCODE_OK,
+        DDS_DomainParticipant_get_discovered_participants(ros_participant, &handles));
+      for (DDS_Long i = 0; i < DDS_InstanceHandleSeq_get_length(&handles); ++i) {
+        const auto ret = DDS_DomainParticipant_get_discovered_participant_data(
+          ros_participant, &data, DDS_InstanceHandleSeq_get_reference(&handles, i));
+        EXPECT_EQ(DDS_RETCODE_OK, ret);
+        if (ret == DDS_RETCODE_OK && data.participant_name.name != nullptr &&
+          std::strcmp(data.participant_name.name, "monitoring_domain_test") == 0)
+        {
+          return true;
+        }
       }
-    }
-    if (!discovered) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-  }
+      return false;
+    };
+  const bool discovered = rmw_connextdds::test::wait_for(monitoring_participant_discovered);
   EXPECT_TRUE(discovered) << "ROS participant did not discover the monitoring participant";
   DDS_ParticipantBuiltinTopicData_finalize(&data);
   EXPECT_TRUE(DDS_InstanceHandleSeq_finalize(&handles));
@@ -219,70 +184,6 @@ TEST_F(MonitoringDomain, avoids_ros_domain_collisions)
     DDS_DomainParticipantFactoryQos_finalize(&qos);
     EXPECT_EQ(RMW_RET_OK, rmw_shutdown(&context));
     EXPECT_EQ(RMW_RET_OK, rmw_context_fini(&context));
-    EXPECT_EQ(RMW_RET_OK, rmw_init_options_fini(&options));
-  }
-}
-
-TEST_F(MonitoringDomain, warns_for_later_context_only_when_monitoring_enabled_and_domain_matches)
-{
-  static std::atomic<size_t> warnings{0};
-  rcutils_logging_set_output_handler(
-    [](const rcutils_log_location_t *, int severity, const char *,
-    rcutils_time_point_value_t, const char * format, va_list *)
-    {
-      if (severity == RCUTILS_LOG_SEVERITY_WARN &&
-      std::strstr(format, "matches the enabled monitoring domain ID") != nullptr)
-      {
-        ++warnings;
-      }
-    });
-
-  for (const bool enabled : {false, true}) {
-    auto factory = DDS_DomainParticipantFactory_get_instance();
-    DDS_DomainParticipantFactoryQos factory_qos = DDS_DomainParticipantFactoryQos_INITIALIZER;
-    ASSERT_EQ(DDS_RETCODE_OK, DDS_DomainParticipantFactory_get_qos(factory, &factory_qos));
-    factory_qos.monitoring.enable = enabled ? DDS_BOOLEAN_TRUE : DDS_BOOLEAN_FALSE;
-    ASSERT_EQ(DDS_RETCODE_OK, DDS_DomainParticipantFactory_set_qos(factory, &factory_qos));
-    DDS_DomainParticipantFactoryQos_finalize(&factory_qos);
-    ASSERT_TRUE(rcutils_set_env("RMW_CONNEXT_MONITORING_DOMAIN_ID", "232"));
-    auto options = rmw_get_zero_initialized_init_options();
-    ASSERT_EQ(RMW_RET_OK, rmw_init_options_init(&options, rcutils_get_default_allocator()));
-    options.domain_id = 231;
-    options.enclave = rcutils_strdup("/", rcutils_get_default_allocator());
-    ASSERT_NE(nullptr, options.enclave);
-    auto first_context = rmw_get_zero_initialized_context();
-    ASSERT_EQ(RMW_RET_OK, rmw_init(&options, &first_context));
-    auto first_node = rmw_create_node(&first_context, "first_monitoring_test", "/");
-    ASSERT_NE(nullptr, first_node) << rcutils_get_error_string().str;
-
-    for (const size_t domain : {233u, 232u}) {
-      SCOPED_TRACE(
-        std::string("monitoring enabled=") + (enabled ? "true" : "false") +
-        ", ROS domain=" + std::to_string(domain));
-      options.domain_id = domain;
-      auto context = rmw_get_zero_initialized_context();
-      ASSERT_EQ(RMW_RET_OK, rmw_init(&options, &context));
-      warnings = 0;
-      auto node = rmw_create_node(&context, "later_monitoring_test", "/");
-      ASSERT_NE(nullptr, node) << rcutils_get_error_string().str;
-#ifdef RTI_WIN32
-      EXPECT_EQ(0u, warnings.load());
-#else
-      EXPECT_EQ(enabled && domain == 232 ? 1u : 0u, warnings.load());
-#endif
-      DDS_DomainParticipantFactoryQos qos = DDS_DomainParticipantFactoryQos_INITIALIZER;
-      ASSERT_EQ(
-        DDS_RETCODE_OK,
-        DDS_DomainParticipantFactory_get_qos(DDS_DomainParticipantFactory_get_instance(), &qos));
-      EXPECT_EQ(232, qos.monitoring.distribution_settings.dedicated_participant.domain_id);
-      DDS_DomainParticipantFactoryQos_finalize(&qos);
-      EXPECT_EQ(RMW_RET_OK, rmw_destroy_node(node));
-      EXPECT_EQ(RMW_RET_OK, rmw_shutdown(&context));
-      EXPECT_EQ(RMW_RET_OK, rmw_context_fini(&context));
-    }
-    EXPECT_EQ(RMW_RET_OK, rmw_destroy_node(first_node));
-    EXPECT_EQ(RMW_RET_OK, rmw_shutdown(&first_context));
-    EXPECT_EQ(RMW_RET_OK, rmw_context_fini(&first_context));
     EXPECT_EQ(RMW_RET_OK, rmw_init_options_fini(&options));
   }
 }

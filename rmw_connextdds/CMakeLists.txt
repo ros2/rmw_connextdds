@@ -242,6 +242,17 @@ if(BUILD_TESTING)
         )
     endif()
 
+    # The demangle helpers are not exported from the library, so build them into the test.
+    ament_add_gtest(test_demangle test/test_demangle.cpp src/common/demangle.cpp)
+    if(TARGET test_demangle)
+        target_include_directories(test_demangle PRIVATE include)
+        target_link_libraries(test_demangle
+            rcpputils::rcpputils
+            rcutils::rcutils
+            rmw::rmw
+        )
+    endif()
+
     ament_add_gtest(test_typeobject_v2 test/test_typeobject_v2.cpp)
     if(TARGET test_typeobject_v2)
         target_sources(test_typeobject_v2 PRIVATE test/test_utils.hpp)

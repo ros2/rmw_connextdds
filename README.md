@@ -8,11 +8,7 @@ This repository contains an implementation of the [ROS 2](https://docs.ros.org/e
 RMW layer which allow developers to deploy their ROS applications on top of
 [RTI Connext DDS Professional](https://www.rti.com/products/connext-dds-professional)
 
-The repository provides two RMW packages:
-
-- `rmw_connextdds`
-
-- `rmw_connextddsmicro` (deprecated)
+The repository provides the `rmw_connextdds` RMW package.
 
 Package `rmw_connextdds` is meant to be a replacement for [`rmw_connext_cpp`](https://github.com/ros2/rmw_connext).
 This new implementation resolves several performance issues, and it improves out-of-the-box
@@ -34,8 +30,8 @@ For any questions or feedback, feel free to reach out to rti-ros-team@rti.com.
     source /opt/ros/rolling/setup.bash
     ```
 
-2. Configure RTI Connext DDS Professional and/or RTI Connext DDS Micro on your
-   system (see [Requirements](#rti-connext-dds-requirements)). Make the installation(s)
+2. Configure RTI Connext DDS Professional on your
+   system (see [Requirements](#rti-connext-dds-requirements)). Make the installation
    available via environment variables, e.g. by using the provided
    `rtisetenv_<architecture>.bash` script (replace `~/rti_connext_dds-7.7.0` with
    the path of your Connext installation):
@@ -71,15 +67,9 @@ For any questions or feedback, feel free to reach out to rti-ros-team@rti.com.
     RMW_IMPLEMENTATION=rmw_connextdds ros2 run demo_nodes_cpp talker
     ```
 
-7. Run ROS applications with RTI Connext DDS Micro:
-
-    ```sh
-    RMW_IMPLEMENTATION=rmw_connextddsmicro ros2 run demo_nodes_cpp talker
-    ```
-
 ## Support for different ROS 2 Releases
 
-`rmw_connextdds`, and `rmw_connextddsmicro` support multiple versions of ROS 2.
+`rmw_connextdds` supports multiple versions of ROS 2.
 
 The following table summarizes which branch of the repository should be
 checked out in order to compile the RMW implementations for a specific ROS 2
@@ -105,19 +95,15 @@ important patches only.
 
 ## RTI Connext DDS Requirements
 
-Both RMW packages require the appropriate version of RTI Connext DDS to be
-available on the build and target systems.
+`rmw_connextdds` requires RTI Connext DDS Professional (version 5.3.1 or later)
+to be available on the build and target systems.
 
-`rmw_connextdds` requires RTI Connext DDS Professional (version 5.3.1 or later),
-while `rmw_connextddsmicro` requires RTI Connext DDS Micro (version 3 or later).
-
-The installations must be made available via environment variables. If no
-valid installation is detected, the packages will be skipped and not be built.
+The installation must be made available via environment variables. If no
+valid installation is detected, the package will be skipped and not be built.
 
 |RMW|RTI Product|Environment Variable(s)|Required|Default|
 |---|-----------|-----------------------|--------|-------|
 |`rmw_connextdds`|RTI Connext DDS Professional 7.7.0|`CONNEXTDDS_DIR`, or `NDDSHOME`|Yes|None|
-|`rmw_connextddsmicro`|RTI Connext DDS Micro 3.x |`RTIMEHOME`|No (if RTI Connext DDS Professional 7.7.0 is available)|Guessed from contents of RTI Connext DDS Professional installation|
 
 ### Multiple versions of RTI Connext DDS Professional
 
@@ -149,8 +135,8 @@ consider uninstalling `rmw_connext_cpp` and `connext_cmake_module`
 ## Runtime Configuration
 
 In addition to standard configuration facilities provided by the ROS 2 RMW
-interface, `rmw_connextdds`, and `rmw_connextddsmicro` support the additional
-configuration of some aspects of their runtime behavior via custom environment
+interface, `rmw_connextdds` supports the additional
+configuration of some aspects of its runtime behavior via custom environment
 variables.
 
 - [RMW_CONNEXT_CYCLONE_COMPATIBILITY_MODE](#RMW_CONNEXT_CYCLONE_COMPATIBILITY_MODE)
@@ -162,7 +148,6 @@ variables.
 - [RMW_CONNEXT_LEGACY_RMW_COMPATIBILITY_MODE](#RMW_CONNEXT_LEGACY_RMW_COMPATIBILITY_MODE)
 - [RMW_CONNEXT_PARTICIPANT_QOS_OVERRIDE_POLICY](#RMW_CONNEXT_PARTICIPANT_QOS_OVERRIDE_POLICY)
 - [RMW_CONNEXT_REQUEST_REPLY_MAPPING](#RMW_CONNEXT_REQUEST_REPLY_MAPPING)
-- [RMW_CONNEXT_UDP_INTERFACE](#RMW_CONNEXT_UDP_INTERFACE)
 - [RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE](#RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE)
 - [RMW_CONNEXT_DISCOVERY_TOPICS_PUBLISH_MODE](#RMW_CONNEXT_DISCOVERY_TOPICS_PUBLISH_MODE)
 
@@ -177,7 +162,7 @@ while ROS 2 clients and services will not interoperate across vendors.
 The reason for this incompatibility lies in `rmw_cyclonedds_cpp`'s use of a custom
 mapping for propagating request metadata between clients and services.
 
-When this "compatibility mode" is enabled, `rmw_connextdds` (and `rmw_connextddsmicro`)
+When this "compatibility mode" is enabled, `rmw_connextdds`
 will use this non-standard profile in order to interoperate with `rmw_cyclonedds_cpp`,
 instead of using one the two standard profiles defined by the DDS-RPC specification
 (see [RMW_CONNEXT_REQUEST_REPLY_MAPPING](#rmw_connext_request_reply_mapping)).
@@ -276,27 +261,8 @@ The values will be parsed, trimmed, and stored in QoS field
 `DDS_DomainParticipantQos::discovery::initial_peers`, overwriting any
 value it previously contained.
 
-While both `rmw_connextdds` and `rmw_connextddsmicro` will honor this variable,
-[equivalent, and more advanced, functionality is already available in RTI Connext DDS](https://community.rti.com/static/documentation/connext-dds/7.3.0/doc/manuals/connext_dds/html_files/RTI_ConnextDDS_CoreLibraries_UsersManual/Content/UsersManual/ConfigPeersListUsed_inDiscov.htm),
+[Equivalent, and more advanced, functionality is also available in RTI Connext DDS](https://community.rti.com/static/documentation/connext-dds/7.3.0/doc/manuals/connext_dds/html_files/RTI_ConnextDDS_CoreLibraries_UsersManual/Content/UsersManual/ConfigPeersListUsed_inDiscov.htm),
 for example using variable `NDDS_DISCOVERY_PEERS`.
-
-For this reason, only users of `rmw_connextddsmicro` should consider specifying
-`RMW_CONNEXT_INITIAL_PEERS`.
-
-For example, `rmw_connextddsmicro` will use `lo` as its default UDP network
-interface (see [RMW_CONNEXT_UDP_INTERFACE](#RMW_CONNEXT_UDP_INTERFACE)),
-which will prevent it from accessing the default discovery peer
-(multicast address `239.255.0.1`).
-The default peer configuration will also prevent the DomainParticipant from
-carrying out discovery over the built-in shared-memory transport.
-To enable discovery over this transport, in addition to
-the default multicast peer:
-
-```sh
-RMW_IMPLEMENTATION=rmw_connextddsmicro \
-RMW_CONNEXT_INITIAL_PEERS="_shmem://, 239.255.0.1" \
-  ros2 run demo_nodes_cpp listener
-```
 
 ### RMW_CONNEXT_LEGACY_RMW_COMPATIBILITY_MODE
 
@@ -342,13 +308,12 @@ defines two profiles for mapping "request/reply" interactions over DDS messages
   information out of band.
 
 By default, `rmw_connextdds` uses the *extended* profile when sending requests
-from a ROS 2 client to a service, while `rmw_connextddsmicro` uses the *basic* one.
+from a ROS 2 client to a service.
 
 Variable `RMW_CONNEXT_REQUEST_REPLY_MAPPING` can be used to select the actual
 profile used at runtime. Either `"basic"` or `"extended"` may be specified.
 
-At the moment, the *extended* profile is only available with `rmw_connextdds`.
-In this configuration, `rmw_connextdds` will interoperate with `rmw_fastrtps_cpp`,
+With the *extended* profile, `rmw_connextdds` will interoperate with `rmw_fastrtps_cpp`,
 e.g.:
 
 ```sh
@@ -356,19 +321,6 @@ RMW_IMPLEMENTATION=rmw_connextdds \
   ros2 run demo_nodes_cpp add_two_ints_server
 
 RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
-  ros2 run demo_nodes_cpp add_two_ints_client
-```
-
-When using the *basic* profile, `rmw_connextdds` will interoperate with
-`rmw_connextddsmicro`, e.g.:
-
-```sh
-RMW_IMPLEMENTATION=rmw_connextdds \
-RMW_CONNEXT_REQUEST_REPLY_MAPPING=basic \
-  ros2 run demo_nodes_cpp add_two_ints_server
-
-RMW_IMPLEMENTATION=rmw_connextddsmicro \
-RMW_CONNEXT_INITIAL_PEER=localhost \
   ros2 run demo_nodes_cpp add_two_ints_client
 ```
 
@@ -385,28 +337,6 @@ RMW_IMPLEMENTATION=rmw_cyclonedds_cpp \
   ros2 run demo_nodes_cpp add_two_ints_client
 ```
 
-### RMW_CONNEXT_UDP_INTERFACE
-
-RTI Connext DDS Micro requires applications to explicitly configure the network
-interface to use for UDPv4 communication.
-
-`rmw_connextddsmicro` makes the arbitrary decision of using `lo` as the default
-interface.
-
-This is undesireable if non-local communication is required, and/or if the
-default DDS multicast peer (`239.255.0.1`) is to be used.
-
-Variable `RMW_CONNEXT_UDP_INTERFACE` may be used to customize the network interface
-actually used by RTI Connext DDS Micro's UDPv4 transport, e.g. to use `eth0`:
-
-```sh
-RMW_IMPLEMENTATION=rmw_connextddsmicro \
-RMW_CONNEXT_UDP_INTERFACE=eth0 \
-  ros2 run demo_nodes_cpp listener
-```
-
-This variable is not used by `rmw_connextdds`.
-
 ### RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE
 
 `rmw_connextdds` will always set `DDS_DataWriterQos::publish_mode::kind` of any
@@ -420,9 +350,6 @@ To override this behavior, you can set this variable to any of these values:
 - *auto*: Connext will choose the publish mode according to the QoS XML
   configuration. If no XML file is used, Connext will use the default publish
   mode (Synchronous).
-
-This variable is not used by `rmw_connextddsmicro`, since it doesn't
-automatically override `DDS_DataWriterQos::publish_mode::kind`.
 
 ### RMW_CONNEXT_DISCOVERY_TOPICS_PUBLISH_MODE
 
@@ -443,8 +370,3 @@ To override this behavior, you can set this variable to any of these values:
 - *auto*: Connext chooses the publish mode according to the QoS XML
   configuration. If no XML file is used, Connext will use the default publish
   mode (Synchronous).
-
-This variable is not used by `rmw_connextddsmicro` because it doesn't
-expose `DDS_DiscoveryConfigQosPolicy::publication_writer_publish_mode::kind`,
-`DDS_DiscoveryConfigQosPolicy::subscription_writer_publish_mode::kind` and
-`DDS_DiscoveryConfigQosPolicy::participant_configuration_writer_publish_mode::kind`.

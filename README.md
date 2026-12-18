@@ -146,6 +146,7 @@ variables.
 - [RMW_CONNEXT_ENDPOINT_QOS_OVERRIDE_POLICY](#RMW_CONNEXT_ENDPOINT_QOS_OVERRIDE_POLICY)
 - [RMW_CONNEXT_INITIAL_PEERS](#RMW_CONNEXT_INITIAL_PEERS)
 - [RMW_CONNEXT_LEGACY_RMW_COMPATIBILITY_MODE](#RMW_CONNEXT_LEGACY_RMW_COMPATIBILITY_MODE)
+- [RMW_CONNEXT_MONITORING_DOMAIN_ID](#RMW_CONNEXT_MONITORING_DOMAIN_ID)
 - [RMW_CONNEXT_PARTICIPANT_QOS_OVERRIDE_POLICY](#RMW_CONNEXT_PARTICIPANT_QOS_OVERRIDE_POLICY)
 - [RMW_CONNEXT_REQUEST_REPLY_MAPPING](#RMW_CONNEXT_REQUEST_REPLY_MAPPING)
 - [RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE](#RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE)
@@ -222,6 +223,24 @@ RTI Monitoring 2.0 Library, see [Enabling Monitoring Library 2.0](https://commun
 Monitoring is currently disabled entirely on Windows to avoid an access
 violation during process teardown (see
 [rmw_connextdds#248](https://github.com/ros2/rmw_connextdds/issues/248)).
+
+### RMW_CONNEXT_MONITORING_DOMAIN_ID
+
+Set `RMW_CONNEXT_MONITORING_DOMAIN_ID` to a non-negative DDS domain ID to
+override the Monitoring Library 2.0 participant's domain. When unset, the
+Connext factory QoS determines the domain. This setting does not enable
+monitoring and is read when the participant factory is initialized.
+If the effective ROS domain ID matches the monitoring domain ID from the
+factory QoS, a debug message is logged and the monitoring domain ID is changed to
+the ROS domain ID plus one. The effective ROS domain ID includes any
+programmatic override of `ROS_DOMAIN_ID`. An explicit
+`RMW_CONNEXT_MONITORING_DOMAIN_ID` takes precedence: if it matches the ROS
+domain ID, a warning is logged but the configured monitoring domain ID is kept.
+Each ROS participant creation also checks the current factory QoS. If monitoring
+is enabled and its domain ID matches the new participant's domain ID, a warning
+is logged without changing the monitoring domain. This includes participants
+created by later ROS contexts in the same process; the check does not verify
+whether the internal monitoring participant has already been created.
 
 ### RMW_CONNEXT_ENDPOINT_QOS_OVERRIDE_POLICY
 

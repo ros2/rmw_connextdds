@@ -254,6 +254,20 @@ if(BUILD_TESTING)
             ${test_msgs_TARGETS}
         )
     endif()
+
+    ament_add_gtest(test_monitoring_domain test/test_monitoring_domain.cpp
+        ENV RTI_MONITORING2_ENABLE=true)
+    if(TARGET test_monitoring_domain)
+        target_sources(test_monitoring_domain PRIVATE test/test_utils.hpp)
+        target_compile_definitions(test_monitoring_domain PRIVATE
+            "MONITORING_QOS_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/test/resources/monitoring_qos.xml\"")
+        target_link_libraries(test_monitoring_domain
+            rcutils::rcutils
+            rmw::rmw
+            RTIConnextDDS::cpp2_api
+            ${PROJECT_NAME}
+        )
+    endif()
 endif()
 
 install(

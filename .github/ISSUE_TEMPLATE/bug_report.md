@@ -14,7 +14,7 @@ assignees: asorbini
 - *ROS version and installation type*
   - [e.g. foxy/binary, rolling/source]
 - *RTI Connext DDS version and installation type*
-  - [e.g. Pro 5.3.1/apt, Micro 3.0.3/rtipkg]
+  - [e.g. Pro 7.3.1/apt, Pro 7.7.0/rtipkg]
 - *RMW version or commit hash*
   - [e.g. 44cbdc3f45365890921195cf8ed10aaea9633270]
 

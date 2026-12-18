@@ -55,11 +55,6 @@
   "RMW_CONNEXT_QOS_LIBRARY"
 #endif /* RMW_CONNEXT_ENV_QOS_LIBRARY */
 
-#ifndef RMW_CONNEXT_ENV_USE_DEFAULT_PUBLISH_MODE
-#define RMW_CONNEXT_ENV_USE_DEFAULT_PUBLISH_MODE \
-  "RMW_CONNEXT_USE_DEFAULT_PUBLISH_MODE"
-#endif /* RMW_CONNEXT_ENV_USE_DEFAULT_PUBLISH_MODE */
-
 #ifndef RMW_CONNEXT_ENV_USER_TOPICS_PUBLISH_MODE
 #define RMW_CONNEXT_ENV_USER_TOPICS_PUBLISH_MODE \
   "RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE"
@@ -161,20 +156,10 @@
  * This allows the RMW to interoperate with DDS implementations which don't
  * support the "extended" mapping via propagation and correlation of
  * "sample identities".
- * This option is enabled by default only for RTI Connext DDS Micro.
  ******************************************************************************/
 #ifndef RMW_CONNEXT_FORCE_REQUEST_REPLY_MAPPING_BASIC
 #define RMW_CONNEXT_FORCE_REQUEST_REPLY_MAPPING_BASIC  0
 #endif /* RMW_CONNEXT_FORCE_REQUEST_REPLY_MAPPING_BASIC */
-
-/******************************************************************************
- * Shmem Transport.
- * If disabled, the shared memory transport will not be used by the
- * DomainParticipant (Micro version only).
- ******************************************************************************/
-#ifndef RMW_CONNEXT_TRANSPORT_SHMEM
-#define RMW_CONNEXT_TRANSPORT_SHMEM     1
-#endif /* RMW_CONNEXT_TRANSPORT_SHMEM */
 
 /******************************************************************************
  * Always use UUID algorithm to generate the RTPS GUID of the DomainParticipant.

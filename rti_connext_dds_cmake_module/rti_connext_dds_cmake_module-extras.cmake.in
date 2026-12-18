@@ -26,28 +26,9 @@ include(${RTI_BUILD_HELPER})
 
 rti_init_env()
 
-set(RTIME_FOUND             @RTIConnextDDSMicro_FOUND@
-    CACHE INTERNAL
-    "Whether RTI Connext DDS Micro was detected at build time")
-
 set(CONNEXTDDS_FOUND        @RTIConnextDDS_FOUND@
     CACHE INTERNAL
     "Whether RTI Connext DDS Professional was detected at build time")
-
-if(RTIME_FOUND)
-    set(RTIMEHOME               "@RTIMEHOME@"
-        CACHE INTERNAL "Installation directory for RTI Connext DDS Micro")
-
-    set(RTIME_TARGET_NAME       "@RTIME_TARGET_NAME@"
-        CACHE INTERNAL
-          "Architecture target for RTI Connext DDS Micro")
-
-    set(RTIME_VERSION           "@RTIME_VERSION@"
-        CACHE INTERNAL "Version of RTI Connext DDS Micro")
-
-    set(RTIME_COMPONENTS        @RTIME_COMPONENTS@
-        CACHE INTERNAL "Extra RTI Connext DDS Micro components to load")
-endif()
 
 if(CONNEXTDDS_FOUND)
     set(CONNEXTDDS_DIR          "@CONNEXTDDS_DIR@"
@@ -70,8 +51,3 @@ message(STATUS "  - Found: ${CONNEXTDDS_FOUND}")
 message(STATUS "  - Version: ${CONNEXTDDS_VERSION}")
 message(STATUS "  - Directory: ${CONNEXTDDS_DIR}")
 message(STATUS "  - Architecture: ${CONNEXTDDS_ARCH}")
-message(STATUS "- RTI Connext DDS Micro:")
-message(STATUS "  - Found: ${RTIME_FOUND}")
-message(STATUS "  - Version: ${RTIME_VERSION}")
-message(STATUS "  - Directory: ${RTIMEHOME}")
-message(STATUS "  - Architecture: ${RTIME_TARGET_NAME}")

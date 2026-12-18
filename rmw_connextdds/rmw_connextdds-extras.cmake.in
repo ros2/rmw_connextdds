@@ -23,5 +23,5 @@
 rti_find_connextpro(${CONNEXTDDS_COMPONENTS})
 
 if(NOT RTIConnextDDS_FOUND)
-  message(ERROR "Failed to load RTI Connext DDS Micro")
+  message(ERROR "Failed to load RTI Connext DDS Professional")
 endif()

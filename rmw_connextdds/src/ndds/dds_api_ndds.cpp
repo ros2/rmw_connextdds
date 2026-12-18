@@ -47,8 +47,8 @@ rmw_connextdds_get_current_time(
   DDS_DomainParticipant * domain_participant,
   struct DDS_Time_t * current_time)
 {
-  // Use DDS_DomainParticipant_get_current_time only with Micro since Pro's
-  // implementation is pretty slow. See #120 for details.
+  // Pro's implementation of DDS_DomainParticipant_get_current_time is pretty
+  // slow. See https://github.com/ros2/rmw_connextdds/pull/120 for details.
   UNUSED_ARG(domain_participant);
   RTINtpTime now;
   if (!RTIOsapiUtility_getTime(&now)) {

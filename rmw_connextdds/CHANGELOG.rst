@@ -2,8 +2,8 @@
 Changelog for package rmw_connextdds
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.4.0 (2026-12-23)
+------------------
 * Remove the packages rmw_connextdds_common and rmw_connextddsmicro (`#279 <https://github.com/ros2/rmw_connextdds/issues/279>`_)
   * Remove the packages rmw_connextdds_common and rmw_connextddsmicro, along with all references to Connext Micro.
   * Fix formatting

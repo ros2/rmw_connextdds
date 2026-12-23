@@ -2,6 +2,13 @@
 Changelog for package rmw_connextdds
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Remove the packages rmw_connextdds_common and rmw_connextddsmicro (`#279 <https://github.com/ros2/rmw_connextdds/issues/279>`_)
+  * Remove the packages rmw_connextdds_common and rmw_connextddsmicro, along with all references to Connext Micro.
+  * Fix formatting
+* Contributors: Francisco Gallego Salido
+
 1.3.3 (2026-12-11)
 ------------------
 * Do not let a stale "no data" result clear a data notification (`#277 <https://github.com/ros2/rmw_connextdds/issues/277>`_)

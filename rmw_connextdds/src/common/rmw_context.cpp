@@ -14,6 +14,7 @@
 
 #include <cstring>
 
+#include <charconv>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -55,8 +56,32 @@ size_t RMW_Connext_gv_ContextCount = 0;
  ******************************************************************************/
 
 static rmw_ret_t
-rmw_connextdds_initialize_participant_factory_qos()
+rmw_connextdds_initialize_participant_factory_qos(const DDS_DomainId_t ros_domain)
 {
+  const char * name = RMW_CONNEXT_ENV_MONITORING_DOMAIN_ID;
+  const char * value = nullptr;
+  const char * lookup_error = rcutils_get_env(name, &value);
+  if (nullptr != lookup_error || nullptr == value) {
+    RMW_CONNEXT_LOG_ERROR_A_SET(
+      "failed to lookup from environment: "
+      "var=%s, "
+      "rc=%s ",
+      name,
+      lookup_error)
+    return RMW_RET_ERROR;
+  }
+
+  int monitoring_domain = -1;
+  if (value[0] != '\0') {
+    const char * end = value + std::strlen(value);
+    const auto [ptr, ec] = std::from_chars(value, end, monitoring_domain);
+    if (ec != std::errc() || ptr != end || monitoring_domain < 0)
+    {
+      RMW_CONNEXT_LOG_ERROR_A_SET("invalid %s: '%s'", name, value)
+      return RMW_RET_ERROR;
+    }
+  }
+
   DDS_DomainParticipantFactoryQos qos =
     DDS_DomainParticipantFactoryQos_INITIALIZER;
 
@@ -69,6 +94,28 @@ rmw_connextdds_initialize_participant_factory_qos()
   }
 
   qos.entity_factory.autoenable_created_entities = DDS_BOOLEAN_FALSE;
+  if (monitoring_domain >= 0) {
+    qos.monitoring.distribution_settings.dedicated_participant.domain_id = monitoring_domain;
+  }
+  // If the monitoring domain matches the ROS domain and was not explicitly
+  // configured, use a different monitoring domain.
+  if (ros_domain == qos.monitoring.distribution_settings.dedicated_participant.domain_id) {
+    if (monitoring_domain >= 0) {
+      RMW_CONNEXT_LOG_WARNING_A(
+        "ROS domain ID (%d) matches %s; "
+        "keeping the explicitly configured monitoring domain ID",
+        ros_domain, RMW_CONNEXT_ENV_MONITORING_DOMAIN_ID)
+    } else {
+      qos.monitoring.distribution_settings.dedicated_participant.domain_id = ros_domain + 1;
+      RMW_CONNEXT_LOG_DEBUG_A(
+        "ROS domain ID (%d) matches the monitoring domain ID; "
+        "using monitoring domain ID %d instead, set %s to explicitly set the "
+        "monitoring domain ID",
+        ros_domain,
+        qos.monitoring.distribution_settings.dedicated_participant.domain_id,
+        RMW_CONNEXT_ENV_MONITORING_DOMAIN_ID)
+    }
+  }
 #ifdef RTI_WIN32
   // Disable monitoring on windows due to issues with cleanup of monitoring
   // resources
@@ -1500,7 +1547,7 @@ rmw_api_connextdds_init(
     }
 
     if (RMW_RET_OK !=
-      rmw_connextdds_initialize_participant_factory_qos())
+      rmw_connextdds_initialize_participant_factory_qos(actual_domain_id))
     {
       RMW_CONNEXT_LOG_ERROR_SET("failed to set DDS participant factory QoS")
       return RMW_RET_ERROR;

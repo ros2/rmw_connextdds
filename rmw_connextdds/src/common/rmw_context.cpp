@@ -59,6 +59,10 @@ rmw_connextdds_initialize_participant_factory_qos()
 {
   DDS_DomainParticipantFactoryQos qos =
     DDS_DomainParticipantFactoryQos_INITIALIZER;
+  auto scope_exit_qos = rcpputils::make_scope_exit(
+    [&qos]() {
+      DDS_DomainParticipantFactoryQos_finalize(&qos);
+    });
 
   if (DDS_RETCODE_OK !=
     DDS_DomainParticipantFactory_get_qos(
@@ -69,22 +73,59 @@ rmw_connextdds_initialize_participant_factory_qos()
   }
 
   qos.entity_factory.autoenable_created_entities = DDS_BOOLEAN_FALSE;
-#ifdef RTI_WIN32
-  // Disable monitoring on windows due to issues with cleanup of monitoring
-  // resources
+  // Connext enables RTI Monitoring Library 2.0 by default, which creates an
+  // additional DomainParticipant in every process. Disable it by default.
   qos.monitoring.enable = DDS_BOOLEAN_FALSE;
+
+#ifndef RTI_WIN32
+  // Setting the factory QoS loads the XML QoS profiles, and then overrides
+  // them with the values passed in. So that users can still enable monitoring
+  // from an XML QoS profile, first apply the defaults above with the loading
+  // of user profiles suppressed, and then load the user profiles on top.
+  // The RTI_MONITORING2_ENABLE environment variable needs no handling here,
+  // since Connext always gives it precedence over the factory QoS.
+  // Monitoring is always disabled on Windows due to issues with cleanup of
+  // monitoring resources.
+  const DDS_Boolean ignore_user_profile = qos.profile.ignore_user_profile;
+  const DDS_Boolean ignore_environment_profile =
+    qos.profile.ignore_environment_profile;
+  const DDS_Boolean ignore_resource_profile =
+    qos.profile.ignore_resource_profile;
+  qos.profile.ignore_user_profile = DDS_BOOLEAN_TRUE;
+  qos.profile.ignore_environment_profile = DDS_BOOLEAN_TRUE;
+  qos.profile.ignore_resource_profile = DDS_BOOLEAN_TRUE;
+
+  if (DDS_RETCODE_OK !=
+    DDS_DomainParticipantFactory_set_qos(
+      RMW_Connext_gv_DomainParticipantFactory, &qos))
+  {
+    RMW_CONNEXT_LOG_ERROR_SET("failed to set participant factory qos")
+    return RMW_RET_ERROR;
+  }
+
+  qos.profile.ignore_user_profile = ignore_user_profile;
+  qos.profile.ignore_environment_profile = ignore_environment_profile;
+  qos.profile.ignore_resource_profile = ignore_resource_profile;
 #endif
 
   if (DDS_RETCODE_OK !=
     DDS_DomainParticipantFactory_set_qos(
       RMW_Connext_gv_DomainParticipantFactory, &qos))
   {
-    RMW_CONNEXT_LOG_ERROR_SET("failed to get participant factory qos")
-    DDS_DomainParticipantFactoryQos_finalize(&qos);
+    RMW_CONNEXT_LOG_ERROR_SET("failed to set participant factory qos")
     return RMW_RET_ERROR;
   }
 
-  DDS_DomainParticipantFactoryQos_finalize(&qos);
+#ifndef RTI_WIN32
+  if (DDS_RETCODE_OK !=
+    DDS_DomainParticipantFactory_load_profiles(
+      RMW_Connext_gv_DomainParticipantFactory))
+  {
+    RMW_CONNEXT_LOG_ERROR_SET("failed to load qos profiles")
+    return RMW_RET_ERROR;
+  }
+#endif
+
   return RMW_RET_OK;
 }
 

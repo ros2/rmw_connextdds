@@ -212,12 +212,12 @@ These optimizations may be disabled using variable
 
 ### RTI_MONITORING2_ENABLE
 
-By default, Connext enables [RTI Monitoring Library 2.0](https://community.rti.com/static/documentation/connext-dds/current/doc/manuals/connext_dds_professional/observability/library.html)
-on the DomainParticipantFactory. This can be changed in an XML QoS profile via
-the `<monitoring>` settings or by setting the environment variable
-`RTI_MONITORING2_ENABLE`. Setting `RTI_MONITORING2_ENABLE` to false will disable
-the Monitoring Library. For more information on enabling and using the 
-RTI Monitoring 2.0 Library, see [Enabling Monitoring Library 2.0](https://community.rti.com/static/documentation/connext-dds/current/doc/manuals/connext_dds_professional/observability/library.html#enabling-monitoringlibrary2-heading).
+By default, `rmw_connextdds` disables [RTI Monitoring Library 2.0](https://community.rti.com/static/documentation/connext-dds/current/doc/manuals/connext_dds_professional/observability/library.html)
+on the DomainParticipantFactory, because the library creates an additional,
+dedicated DomainParticipant in every process. It can be enabled in an XML QoS
+profile via the `<monitoring>` settings or by setting the environment variable
+`RTI_MONITORING2_ENABLE` to true. For more information on enabling and using
+the RTI Monitoring 2.0 Library, see [Enabling Monitoring Library 2.0](https://community.rti.com/static/documentation/connext-dds/current/doc/manuals/connext_dds_professional/observability/library.html#enabling-monitoringlibrary2-heading).
 
 Monitoring is currently disabled entirely on Windows to avoid an access
 violation during process teardown (see

@@ -260,7 +260,7 @@ if(BUILD_TESTING)
     if(TARGET test_monitoring_domain)
         target_sources(test_monitoring_domain PRIVATE test/test_utils.hpp)
         target_compile_definitions(test_monitoring_domain PRIVATE
-            "MONITORING_QOS_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/test/resources/monitoring_qos.xml\"")
+            "MONITORING_QOS_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/resource/xml/monitoring_qos.xml\"")
         target_link_libraries(test_monitoring_domain
             rcutils::rcutils
             rmw::rmw

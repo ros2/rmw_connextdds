@@ -75,8 +75,7 @@ rmw_connextdds_initialize_participant_factory_qos(const DDS_DomainId_t ros_domai
   if (value[0] != '\0') {
     const char * end = value + std::strlen(value);
     const auto [ptr, ec] = std::from_chars(value, end, monitoring_domain);
-    if (ec != std::errc() || ptr != end || monitoring_domain < 0)
-    {
+    if (ec != std::errc() || ptr != end || monitoring_domain < 0) {
       RMW_CONNEXT_LOG_ERROR_A_SET("invalid %s: '%s'", name, value)
       return RMW_RET_ERROR;
     }
